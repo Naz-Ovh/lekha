@@ -14,7 +14,9 @@ main :: proc() {
 	switch cmd {
 	case "version":
 		fmt.printfln("lekha %s", LEKHA_VERSION)
-	case "setup", "remove", "doctor", "licenses", "ibus", "kwin":
+	case "licenses":
+		print_licenses()
+	case "setup", "remove", "doctor", "ibus", "kwin":
 		fmt.eprintf("lekha %s: not implemented yet\n", cmd)
 		os.exit(2)
 	case:
