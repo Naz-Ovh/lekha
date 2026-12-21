@@ -1,0 +1,3 @@
+[submodule "vendor/onaz"]
+	path = vendor/onaz
+	url = git@github.com:naz-ovh/odin-onaz.git

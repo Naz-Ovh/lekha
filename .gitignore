@@ -1,0 +1,12 @@
+# build output
+/lekha
+/build/
+
+# odin test binaries and worker scratch
+*.bin
+
+/.agents/skills
+/.claude/skills
+
+# pinned upstream sources (read-only reference, see docs/tasks B0)
+/ref/
