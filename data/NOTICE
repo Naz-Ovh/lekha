@@ -1,0 +1,13 @@
+Lekha bundles third-party data, copied unmodified. Lekha's own code is zlib (see LICENSE).
+
+okkhor: Avro Phonetic rules (ported to Odin in src/engine/phonetic) and test cases
+  https://github.com/gulshan/okkhor  commit 090b24cb0783  MIT  (data/okkhor/LICENSE.TXT)
+  Copyright (c) 2021 Gulshanur Rahman
+
+upodesh: Bangla word list, phonetic patterns, common suffix patterns; suggestion method
+  https://github.com/OpenBangla/upodesh  commit fc61225ebd64  MIT  (data/upodesh/LICENSE)
+  Copyright (c) 2025 OpenBangla
+
+riti: suffix list, autocorrect list, Probhat layout
+  https://github.com/OpenBangla/riti  commit f0683f32121a  MPL-2.0  (data/riti/LICENSE)
+  Source of these files: https://github.com/OpenBangla/riti/tree/f0683f32121a/data
