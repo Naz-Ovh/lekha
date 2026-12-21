@@ -1,3 +1,4 @@
 - [Decisions](../../PLAN.md#decisions): the project's settled decisions live in PLAN.md, not here.
 - Worker agents (hard rule): inspect the worker CLI's commands and flags first, decide the cleanest setup, and tell the user before starting. NEVER choose fast mode, a less economical model, or any different model on your own — if there is any model confusion, error, or fallback needed, always ask the user first before continuing. If a worker hangs or stalls, kill it and rerun it on the agreed model.
 - onaz changes: only inside `vendor/onaz` on its `lekha` branch; the user merges upstream. Never touch `/mnt/Projects/lib/odin-onaz`.
+- [Handover](../handover.md): say "continue" to resume; next wave, worker commands, learned facts.
