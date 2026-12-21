@@ -281,7 +281,7 @@ MAX_WORDS       :: 64    // dictionary words kept per suggestion before ranking
 - Rules while composing:
   - **Left or Up:** `selected = (selected - 1 + n) % n`. **Right or Down:** `(selected + 1) % n`. Output the preedit for the new selection and the list, with `handled=true`.
   - **Space:** commit `cands[selected]`, set `pass_key=true`, and end composing.
-  - **Return or KP_Enter:** commit `cands[selected]` and set `pass_key = ENTER_PASSES`, where `ENTER_PASSES :: true` (PLAN PENDING; the orchestrator sets this constant). End composing.
+  - **Return or KP_Enter:** commit `cands[selected]` and set `pass_key = ENTER_PASSES`, where `ENTER_PASSES :: false` (decided: Enter only commits). End composing.
   - **Any other non-composing key** (Tab, `!`, `?`, F-keys and so on): commit the highlighted candidate and set `pass_key=true`.
   - **On every commit:** when `remember_picks` is on and `selected != 0`, call `picks_put(typed, cands[selected])`.
 - Rules while not composing: arrows, Space, Return and other keys give `handled=false`.

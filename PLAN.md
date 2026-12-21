@@ -3,7 +3,7 @@
 Lekha is a Bangla input method for Linux on Wayland, written in Odin on the onaz collection (`vendor/onaz`).
 It ships as a single binary named `lekha`. GNOME uses it through IBus, and KDE uses it through KWin directly.
 
-Status: the spec is final apart from the items marked **PENDING**. Last updated 2026-12-22.
+Status: the spec is final. Last updated 2026-12-22.
 
 ## 1. Goals
 
@@ -49,7 +49,7 @@ The list is built in this order, with duplicates removed:
 | `←` or `↑` | Highlight the previous candidate, wrapping around. The preedit follows. |
 | `→` or `↓` | Highlight the next candidate, wrapping around. The preedit follows. |
 | `Space` | Commit the highlighted candidate, then pass Space to the app. |
-| `Enter` | Commit the highlighted candidate, then pass Enter to the app. **PENDING: confirm that Enter also reaches the app.** |
+| `Enter` | Commit the highlighted candidate **only**. Enter is not passed to the app, so a second Enter makes the new line or sends the message. |
 | `Escape` | Cancel: drop the preedit and type nothing. Escape is not passed to the app. |
 | `Backspace` | Remove the last typed character and recompute. When the typed text becomes empty, end the session. |
 | any other key | Commit the highlighted candidate, then pass the key to the app. |
@@ -144,7 +144,6 @@ session_key :: proc(s: ^Session, k: Key) -> Output   // allocation-free; returne
 
 `tools/dictc` reads `data/` and writes one blob, `build/dict.bin`, containing the word trie, phonetic patterns, suffixes and autocorrect entries. The blob is embedded with `#load`. Nothing is parsed at runtime.
 
-**PENDING (recommended):**
 
 | Data | Source | License |
 |---|---|---|
@@ -204,7 +203,8 @@ Recorded from the Q&A sessions of 2026-12-21 and 2026-12-22:
 - **Layouts:** Avro Phonetic (on) and Probhat (off). Each appears as a separate input source and can be switched on or off in the config.
 - **Candidates:** the exact Avro conversion is always first and highlighted, and autocorrect is never applied automatically. The list is horizontal, holds up to 10, and is labelled 0–9 for display only.
 - **Selection:** arrows only. `←`/`↑` select the previous candidate and `→`/`↓` the next.
-- **Keys:** Space commits and inserts a space. Escape cancels. Enter commits (**PENDING**: whether Enter also reaches the app).
+- **Keys:** Space commits and inserts a space. Escape cancels. Enter only commits (a second press reaches the app).
+- **Data:** okkhor (Avro rules and tests), upodesh (word list and patterns), and riti (suffix, autocorrect and Probhat). All are used freely; their licenses and credits are kept in `data/NOTICE` and `lekha licenses`.
 - **Features in v1:** autocorrect (listed only), suffix handling, remembered picks across restarts, and the raw English candidate in the last position.
 - **Switching:** each desktop's own input switcher. There is no Lekha toggle key.
 - **Settings:** the TOML file only.
