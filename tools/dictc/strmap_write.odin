@@ -3,7 +3,6 @@ package main
 import "core:slice"
 
 // Temporary entry point; card B4 replaces this in main.odin.
-main :: proc() {}
 
 Str_Entry :: struct {
 	key:   string,
