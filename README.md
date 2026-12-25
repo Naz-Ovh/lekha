@@ -31,8 +31,8 @@ Requirements: Odin (`dev-2026-12+`) and `just`.
 ```sh
 just check     # vet and type-check all 16 packages
 just test      # run all 11 test suites with memory tracking
-just build     # build ./lekha (debug)
-just release   # build ./lekha (-o:speed -lto:thin -min-link-libs)
+just build     # build build/lekha (debug)
+just release   # build build/lekha (-o:speed -lto:thin -min-link-libs)
 just pack      # build .deb, .rpm, .pkg.tar.zst, and install.sh
 ```
 

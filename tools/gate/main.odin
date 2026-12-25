@@ -245,6 +245,9 @@ run_gate :: proc(root: string, pkgs: []Pkg, testing_mode: bool, targets: []strin
 	if len(targets) == 0 {
 		targets = {""}
 	}
+	if testing_mode {
+		_ = os.make_directory_all(collection_path(root, "build/tmp"))
+	}
 	for pkg in pkgs {
 		if testing_mode && !pkg.has_test {
 			continue
@@ -291,6 +294,9 @@ gate_args :: proc(root: string, pkg: Pkg, testing_mode: bool, target: string, al
 		append(&args, flag)
 	}
 	if testing_mode {
+		slug, _ := strings.replace_all(pkg.dir, "/", "-", context.temp_allocator)
+		slug, _ = strings.replace_all(slug, "\\", "-", context.temp_allocator)
+		append(&args, fmt.tprintf("-out:%s/test-%s", collection_path(root, "build/tmp"), slug))
 		append(&args, "-define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true", "-thread-count:6")
 	}
 	result := make([]string, len(args), allocator)

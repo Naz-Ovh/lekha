@@ -1,39 +1,40 @@
 # Lekha build and gate recipes.
+# All build outputs live under build/ and temporary tool/test binaries under build/tmp/.
 # just check / just test / just check-cross discover every package
 # under cmd/, src/ and tools/ through tools/gate. Only the onaz and
 # lekha collections are used.
 
 # Build the embedded dictionary blob into build/dict.bin
 dict:
-    odin run tools/dictc -collection:onaz=vendor/onaz/lib -collection:lekha=src
+    mkdir -p build/tmp && odin run tools/dictc -collection:onaz=vendor/onaz/lib -collection:lekha=src -out:build/tmp/dictc
 
 # Type-check every package in the collection (host OS only)
 check: dict
-    odin run tools/gate -collection:onaz=vendor/onaz/lib -collection:lekha=src -- check
+    mkdir -p build/tmp && odin run tools/gate -collection:onaz=vendor/onaz/lib -collection:lekha=src -out:build/tmp/gate -- check
 
 # Type-check every package for Linux arm64
-check-cross:
-    odin run tools/gate -collection:onaz=vendor/onaz/lib -collection:lekha=src -- check-cross
+check-cross: dict
+    mkdir -p build/tmp && odin run tools/gate -collection:onaz=vendor/onaz/lib -collection:lekha=src -out:build/tmp/gate -- check-cross
 
 # Run every package's tests (only packages with *_test.odin)
 test: dict
-    odin run tools/gate -collection:onaz=vendor/onaz/lib -collection:lekha=src -- test
+    mkdir -p build/tmp && odin run tools/gate -collection:onaz=vendor/onaz/lib -collection:lekha=src -out:build/tmp/gate -- test
 
-# Build the lekha binary into the repo root
+# Build the lekha binary into build/lekha
 build: dict
-    odin build cmd/lekha -collection:onaz=vendor/onaz/lib -collection:lekha=src -out:lekha
+    mkdir -p build && odin build cmd/lekha -collection:onaz=vendor/onaz/lib -collection:lekha=src -out:build/lekha
 
-# Build the release lekha binary into the repo root
+# Build the release lekha binary into build/lekha
 release: dict
-    odin build cmd/lekha -collection:onaz=vendor/onaz/lib -collection:lekha=src -o:speed -lto:thin -min-link-libs -out:lekha
+    mkdir -p build && odin build cmd/lekha -collection:onaz=vendor/onaz/lib -collection:lekha=src -o:speed -lto:thin -min-link-libs -out:build/lekha
 
 # Build and run the latency, allocation, startup, and RSS benchmark
 bench: dict
-    odin run tools/bench -collection:onaz=vendor/onaz/lib -collection:lekha=src -o:speed
+    mkdir -p build/tmp && odin run tools/bench -collection:onaz=vendor/onaz/lib -collection:lekha=src -o:speed -out:build/tmp/bench
 
 # Build release packages (.deb, .rpm, .pkg.tar.zst, install.sh) into build/pkg/
 pack: release
-    odin run tools/pack -collection:onaz=vendor/onaz/lib -collection:lekha=src
+    mkdir -p build/tmp && odin run tools/pack -collection:onaz=vendor/onaz/lib -collection:lekha=src -out:build/tmp/pack
 
 # Alias for pack: build release packages into build/pkg/
 package: pack

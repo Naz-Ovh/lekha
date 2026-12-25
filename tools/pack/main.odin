@@ -24,7 +24,7 @@ PKG_HOMEPAGE :: "https://github.com/lekha-im/lekha"
 @(private)
 PKG_LICENSE :: "zlib"
 @(private)
-DEFAULT_BIN_PATH :: "lekha"
+DEFAULT_BIN_PATH :: "build/lekha"
 @(private)
 DEFAULT_OUT_DIR :: "build/pkg"
 @(private)
@@ -760,12 +760,14 @@ done
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 if [ -x "$script_dir/lekha" ]; then
 	src_bin="$script_dir/lekha"
+elif [ -x "$script_dir/../lekha" ]; then
+	src_bin="$script_dir/../lekha"
+elif [ -x "./build/lekha" ]; then
+	src_bin="./build/lekha"
 elif [ -x "./lekha" ]; then
 	src_bin="./lekha"
-elif [ -x "$script_dir/../../lekha" ]; then
-	src_bin="$script_dir/../../lekha"
 else
-	printf 'install.sh: lekha binary not found next to install.sh or at ./lekha\n' >&2
+	printf 'install.sh: lekha binary not found next to install.sh or at build/lekha\n' >&2
 	exit 1
 fi
 

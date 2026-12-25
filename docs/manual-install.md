@@ -13,7 +13,7 @@ just build
 Replace `@EXEC@` with the absolute path of the built `lekha` binary:
 
 ```sh
-sed "s|@EXEC@|$PWD/lekha|g" install/lekha.xml.in | sudo tee /usr/share/ibus/component/lekha.xml > /dev/null
+sed "s|@EXEC@|$PWD/build/lekha|g" install/lekha.xml.in | sudo tee /usr/share/ibus/component/lekha.xml > /dev/null
 ```
 
 ## 3. Restart IBus

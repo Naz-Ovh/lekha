@@ -101,7 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/release
-          cp ./lekha build/release/lekha-linux-amd64
+          cp build/lekha build/release/lekha-linux-amd64
           cp build/pkg/lekha_*.deb build/pkg/lekha-*.rpm build/pkg/lekha-*.pkg.tar.zst build/pkg/install.sh build/release/
           (
             cd build/release
