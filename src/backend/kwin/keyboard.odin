@@ -108,17 +108,19 @@ handle_key :: proc(s: ^State, ev: ^wayland.Event) -> bool {
 		pressed = key_state == KEY_STATE_PRESSED,
 	}
 	out := session.session_key(s.session, k)
-	if len(out.commit) > 0 {
-		send_commit_string(s, out.commit)
-	}
-	if len(out.preedit) > 0 || s.has_preedit {
-		send_preedit_string(s, out.preedit, out.preedit)
-		s.has_preedit = len(out.preedit) > 0
-	}
-	if len(out.cands) > 0 {
-		state_set_cands(s, out.cands, out.selected)
-	} else if out.handled {
-		state_clear_cands(s)
+	if out.handled {
+		if len(out.commit) > 0 {
+			send_commit_string(s, out.commit)
+		}
+		if len(out.preedit) > 0 || s.has_preedit {
+			send_preedit_string(s, out.preedit, out.preedit)
+			s.has_preedit = len(out.preedit) > 0
+		}
+		if len(out.cands) > 0 {
+			state_set_cands(s, out.cands, out.selected)
+		} else {
+			state_clear_cands(s)
+		}
 	}
 	if !out.handled || out.pass_key {
 		send_keysym(s, time_ms, sym, key_state)

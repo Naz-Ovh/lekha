@@ -106,6 +106,10 @@ session_key :: proc(s: ^Session, k: Key) -> Output {
 		return Output{handled = false}
 	}
 
+	if is_modifier_key(k.keysym) {
+		return Output{handled = false}
+	}
+
 	if k.mods & {.Ctrl, .Alt, .Super} != {} {
 		if s.composing {
 			return commit_current(s, true)

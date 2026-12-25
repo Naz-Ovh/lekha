@@ -270,6 +270,7 @@ test_session_key_zero_alloc :: proc(t: ^testing.T) {
 	context.allocator = mem.tracking_allocator(&track)
 
 	_ = type_ascii(s, "nodir")
+	_ = session_key(s, Key{keysym = 0xffe1, pressed = true})
 	_ = session_key(s, Key{keysym = KEY_RIGHT, pressed = true})
 	_ = session_key(s, Key{keysym = KEY_BACKSPACE, pressed = true})
 	_ = session_key(s, Key{keysym = 'r', pressed = true})
@@ -284,4 +285,56 @@ test_session_key_zero_alloc :: proc(t: ^testing.T) {
 
 	context.allocator = prev
 	testing.expect_value(t, track.total_allocation_count, 0)
+}
+
+@(test)
+test_session_modifier_keys_do_not_commit :: proc(t: ^testing.T) {
+	b, err := dict.blob_open(dict.EMBEDDED)
+	testing.expect_value(t, err, dict.Error.None)
+
+	s := session_create(&b, nil, default_opts(.Avro))
+	defer session_destroy(s)
+
+	// Mid-word Shift_L + 'O' keeps composing "bO" without committing "b".
+	_ = type_ascii(s, "b")
+	sh_l := session_key(s, Key{keysym = 0xffe1, pressed = true})
+	testing.expect(t, !sh_l.handled)
+	testing.expect_value(t, sh_l.commit, "")
+	testing.expect(t, s.composing)
+	testing.expect_value(t, string(s.typed[:s.typed_len]), "b")
+
+	out_bo := session_key(s, Key{keysym = 'O', mods = {.Shift}, pressed = true})
+	testing.expect(t, out_bo.handled)
+	testing.expect_value(t, out_bo.commit, "")
+	testing.expect(t, s.composing)
+	testing.expect_value(t, string(s.typed[:s.typed_len]), "bO")
+	testing.expect_value(t, out_bo.preedit, "বো")
+
+	// Mid-word Shift_R + 'I' keeps composing "amI" without committing "am".
+	session_reset(s)
+	_ = type_ascii(s, "am")
+	sh_r := session_key(s, Key{keysym = 0xffe2, pressed = true})
+	testing.expect(t, !sh_r.handled)
+	testing.expect(t, s.composing)
+	out_ami := session_key(s, Key{keysym = 'I', mods = {.Shift}, pressed = true})
+	testing.expect(t, out_ami.handled)
+	testing.expect_value(t, string(s.typed[:s.typed_len]), "amI")
+	testing.expect_value(t, out_ami.preedit, "আমী")
+
+	// Other standalone modifier and lock keys leave composition intact.
+	mods := []u32{0xffe5, 0xfe03, 0xff7f, 0xffe3, 0xffe9, 0xffeb}
+	for sym in mods {
+		m_out := session_key(s, Key{keysym = sym, pressed = true})
+		testing.expectf(t, !m_out.handled, "modifier 0x%x should not be handled", sym)
+		testing.expectf(t, m_out.commit == "", "modifier 0x%x must not commit", sym)
+		testing.expectf(t, s.composing, "modifier 0x%x must keep composing", sym)
+		testing.expect_value(t, string(s.typed[:s.typed_len]), "amI")
+	}
+
+	// Ctrl+c (non-modifier key with Ctrl held) still commits and passes through.
+	ctrl_c := session_key(s, Key{keysym = 'c', mods = {.Ctrl}, pressed = true})
+	testing.expect(t, ctrl_c.handled)
+	testing.expect(t, ctrl_c.pass_key)
+	testing.expect_value(t, ctrl_c.commit, "আমী")
+	testing.expect(t, !s.composing)
 }
