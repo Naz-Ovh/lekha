@@ -2,3 +2,12 @@
 - Worker agents (hard rule): inspect the worker CLI's commands and flags first, decide the cleanest setup, and tell the user before starting. NEVER choose fast mode, a less economical model, or any different model on your own — if there is any model confusion, error, or fallback needed, always ask the user first before continuing. If a worker hangs or stalls, kill it and rerun it on the agreed model.
 - onaz changes: only inside `vendor/onaz` on its `lekha` branch; the user merges upstream. Never touch `/mnt/Projects/lib/odin-onaz`.
 - [Handover](../handover.md): say "continue" to resume; next wave, worker commands, learned facts.
+- Logo (decided 2026-12-26): the user chose the "stepped keys" symbol: red keys joined under one line, with an orange key locked into the corner. The shape also reads as ল. Wordmark is লেখা in Anek Bangla ExtraBold.
+  - Main logo: the symbol printed on a red keycap that lies on a surface, beside the wordmark. Files: `docs/brand/lekha-logo{,-dark,-mono}.svg`.
+  - Tray indicator and app icon: the flat symbol by itself. Files: `docs/brand/lekha-icon{,-dark,-mono}.svg`. It is drawn on a 16 x 16 grid; keep its edges on whole units.
+  - `docs/brand/logo.html` shows both.
+  - Colours: red `#d7261e`, orange `#ff8a1f`; on dark `#ff4b2b` and `#ffa53a`. On the key the symbol is white with `#ffa53a` (`#ffcf87` in the dark logo).
+  - Banners (2026-12-26), all in `docs/brand/`: `lekha-readme{,-dark}.svg` (1280 x 430), `lekha-post.{svg,png}` (1200 x 630) and `lekha-cover.{svg,png}` (1500 x 500). They show a cream keyboard (dark brown in the dark README banner) with `l e k h a` typed in orange, beside the main logo. The user found a red keyboard "too much red": keep red for the logo and the word লেখা, and use orange for accents.
+  - Message: fast, predictable, no setup hassle. Write short, attractive lines; do not reuse the user's wording word for word. No benchmark numbers on social images. Lines used: "Type lekha. Get লেখা. Every time.", "Stop fighting autocorrect. Just type.", "Bangla typing that keeps its word."
+  - Taste learned: compact, interlocking, at most two pieces, clear at 16px, and it must feel like a keyboard tool, not a drawing app.
+  - Not done yet: the icon is not wired into the IBus component, packages or README.

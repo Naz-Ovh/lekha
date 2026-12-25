@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lekha logo</title>
+<style>
+	:root { --red: #d7261e; --orange: #ff8a1f; --ink: #2b0a08; --line: #f3d9c9; }
+	* { box-sizing: border-box; }
+	html { color-scheme: light; }
+	body { margin: 0; background: #fff; color: var(--ink); font: 400 1rem/1.5 "Anek Bangla", "Hind Siliguri", system-ui, sans-serif; }
+	img, svg { display: block; }
+	h1, h2 { margin: 0; line-height: 1.15; }
+	h1 { font-size: 1.25rem; }
+	h2 { font-size: 1.25rem; }
+	p { margin: .5rem 0 0; max-width: 52ch; text-wrap: pretty; }
+	a { color: #b51d16; text-underline-offset: .2em; }
+	:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+
+	.hero { display: grid; place-items: center; min-height: 62vh; padding: 3rem 1.5rem; }
+	.hero img { width: min(90%, 58rem); }
+	.pair { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+	.panel { display: grid; place-items: center; min-height: 20rem; padding: 2.5rem 1.5rem; }
+	.panel img { width: min(80%, 26rem); }
+	.dark { background: var(--ink); }
+	.row { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+	.text { padding: 3rem clamp(1.25rem, 5vw, 4.5rem); }
+	.grid { padding: 3rem 1.5rem; display: grid; place-items: center; }
+	.grid svg { width: min(100%, 24rem); }
+	.sizes { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 1.75rem; }
+	.sizes img { width: auto; }
+	.colours { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: 1.25rem; }
+	.colours span { display: flex; align-items: center; gap: .6rem; }
+	.colours i { width: 2.25rem; height: 2.25rem; border-radius: 6px; }
+	ul { margin: .75rem 0 0; padding-left: 1.2rem; }
+	@media (max-width: 48rem) { .pair, .row { grid-template-columns: 1fr; } .hero { min-height: 40vh; } }
+</style>
+</head>
+<body>
+
+<div class="hero"><img src="lekha-logo.svg" alt="Lekha logo"></div>
+
+<div class="pair">
+	<div class="panel dark"><img src="lekha-logo-dark.svg" alt="Lekha logo for dark backgrounds"></div>
+	<div class="panel"><img src="lekha-logo-mono.svg" alt="Lekha logo in one colour"></div>
+</div>
+
+<div class="row">
+	<div class="text">
+		<h1>The symbol</h1>
+		<p>Keys on a keyboard, joined under one line the way Bangla letters join under a <span lang="bn">মাত্রা</span>. The shape also reads as <span lang="bn">ল</span>, with the orange key locked into its corner.</p>
+		<p>In the main logo it is printed on a key that lies on the desk. The tray indicator and the app icon use the flat symbol by itself, because it stays clear when it is tiny.</p>
+		<p>The flat symbol is drawn on a 16 × 16 grid. Every straight edge sits on a grid line, so it stays sharp at 16, 32, 48 and 64 pixels.</p>
+	</div>
+	<div class="grid">
+		<svg viewBox="0 0 16 16" role="img" aria-label="The symbol on its 16 by 16 grid">
+			<image href="lekha-icon.svg" width="16" height="16"/>
+			<path fill="none" stroke="#2b0a08" stroke-opacity=".28" stroke-width=".03" d="M0 0V16M1 0V16M2 0V16M3 0V16M4 0V16M5 0V16M6 0V16M7 0V16M8 0V16M9 0V16M10 0V16M11 0V16M12 0V16M13 0V16M14 0V16M15 0V16M16 0V16M0 0H16M0 1H16M0 2H16M0 3H16M0 4H16M0 5H16M0 6H16M0 7H16M0 8H16M0 9H16M0 10H16M0 11H16M0 12H16M0 13H16M0 14H16M0 15H16M0 16H16"/>
+		</svg>
+	</div>
+</div>
+
+<div class="pair">
+	<div class="panel"><div class="sizes">
+		<img src="lekha-icon.svg" width="128" height="128" alt="Icon at 128 pixels"><img src="lekha-icon.svg" width="64" height="64" alt="64 pixels"><img src="lekha-icon.svg" width="48" height="48" alt="48 pixels"><img src="lekha-icon.svg" width="32" height="32" alt="32 pixels"><img src="lekha-icon.svg" width="16" height="16" alt="16 pixels">
+	</div></div>
+	<div class="panel dark"><div class="sizes">
+		<img src="lekha-icon-dark.svg" width="128" height="128" alt="Dark icon at 128 pixels"><img src="lekha-icon-dark.svg" width="64" height="64" alt="64 pixels"><img src="lekha-icon-dark.svg" width="48" height="48" alt="48 pixels"><img src="lekha-icon-dark.svg" width="32" height="32" alt="32 pixels"><img src="lekha-icon-dark.svg" width="16" height="16" alt="16 pixels">
+	</div></div>
+</div>
+
+<div class="row">
+	<div class="text">
+		<h2>Colours</h2>
+		<div class="colours">
+			<span><i style="background:#d7261e"></i>Red #d7261e</span>
+			<span><i style="background:#ff8a1f"></i>Orange #ff8a1f</span>
+		</div>
+		<p>On dark backgrounds:</p>
+		<div class="colours">
+			<span><i style="background:#ff4b2b"></i>Red #ff4b2b</span>
+			<span><i style="background:#ffa53a"></i>Orange #ffa53a</span>
+		</div>
+		<p>On the key in the light logo, the symbol is white with a lighter orange, and the sides are darker reds:</p>
+		<div class="colours">
+			<span><i style="background:#ffa53a"></i>Light orange #ffa53a</span>
+			<span><i style="background:#a81a13"></i>Right side #a81a13</span>
+			<span><i style="background:#8e1410"></i>Left side #8e1410</span>
+		</div>
+	</div>
+	<div class="text">
+		<h2>Files</h2>
+		<ul>
+			<li>Main logo, for the website, README and store pages: <a href="lekha-logo.svg">light</a>, <a href="lekha-logo-dark.svg">dark</a>, <a href="lekha-logo-mono.svg">one colour</a></li>
+			<li>Icon, for the tray indicator and app icon: <a href="lekha-icon.svg">light</a>, <a href="lekha-icon-dark.svg">dark</a>, <a href="lekha-icon-mono.svg">one colour</a></li>
+		</ul>
+		<p>The one-colour files take the text colour of the page when placed inline.</p>
+	</div>
+</div>
+
+</body>
+</html>
