@@ -16,7 +16,7 @@
 			<author>Lekha contributors</author>
 			<icon>ibus-keyboard</icon>
 			<layout>us</layout>
-			<longname>Bangla (Lekha Avro)</longname>
+			<longname>Lekha</longname>
 			<description>Bangla Avro Phonetic input method</description>
 			<rank>50</rank>
 			<symbol>ক</symbol>
@@ -28,7 +28,7 @@
 			<author>Lekha contributors</author>
 			<icon>ibus-keyboard</icon>
 			<layout>us</layout>
-			<longname>Bangla (Lekha Probhat)</longname>
+			<longname>Lekha Probhat</longname>
 			<description>Bangla Probhat fixed keyboard layout</description>
 			<rank>40</rank>
 			<symbol>প্র</symbol>

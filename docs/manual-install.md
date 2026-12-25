@@ -31,7 +31,7 @@ ibus list-engine | grep -i lekha
 ## 4. Add the input source in GNOME Settings
 
 1. Open **Settings → Keyboard → Input Sources**.
-2. Click **Add Input Source → Bangla → Bangla (Lekha Avro)**.
+2. Click **Add Input Source → Bangla → Bangla (Lekha)**.
 3. Switch between English and Lekha with `Super+Space`.
 
 ## 5. Check logs
@@ -49,4 +49,4 @@ sudo rm -f /usr/share/ibus/component/lekha.xml
 ibus restart
 ```
 
-Remove **Bangla (Lekha Avro)** in GNOME Settings if it is still listed.
+Remove **Bangla (Lekha)** in GNOME Settings if it is still listed.
