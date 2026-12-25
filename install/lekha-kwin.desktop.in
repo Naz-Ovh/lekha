@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Lekha
+Comment=Bangla input method
+Exec=@EXEC@ kwin
+NoDisplay=true
+X-KDE-Wayland-VirtualKeyboard=true
