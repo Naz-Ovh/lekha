@@ -20,7 +20,9 @@ BUDGET_P99_MS :: 1.0
 @(private)
 BUDGET_STARTUP_MS :: 50.0
 @(private)
-BUDGET_RSS_MB :: 20.0
+BUDGET_IDLE_RSS_MB :: 8.0
+@(private)
+BUDGET_PEAK_RSS_MB :: 12.0
 @(private)
 BUDGET_ALLOCS :: i64(0)
 
@@ -102,8 +104,8 @@ run_bench :: proc() -> bool {
 	fmt.println("=== Lekha Benchmark ===")
 	fmt.printf("corpus words : %d\n", len(corpus.words))
 	fmt.printf("startup      : %.3f ms (budget < %.1f ms)\n", startup_ms, BUDGET_STARTUP_MS)
-	fmt.printf("idle memory  : VmRSS %.2f MB | RssAnon %.2f MB | RssFile %.2f MB | VmHWM %.2f MB\n",
-		idle_mem.vm_rss_mb, idle_mem.rss_anon_mb, idle_mem.rss_file_mb, idle_mem.vm_hwm_mb)
+	fmt.printf("idle memory  : VmRSS %.2f MB (budget <= %.1f MB) | RssAnon %.2f MB | RssFile %.2f MB | VmHWM %.2f MB\n",
+		idle_mem.vm_rss_mb, BUDGET_IDLE_RSS_MB, idle_mem.rss_anon_mb, idle_mem.rss_file_mb, idle_mem.vm_hwm_mb)
 	fmt.printf("struct sizes : Picks=%d KB | Session=%d KB\n", size_of(store.Picks) / 1024, size_of(session.Session) / 1024)
 
 	if !run_micro_benchmarks(&blob, corpus.words[:]) {
@@ -167,10 +169,10 @@ run_bench :: proc() -> bool {
 	fmt.printf("allocs       : %d (%d bytes)\n", res.allocs, res.alloc_bytes)
 	fmt.printf("working mem  : VmRSS %.2f MB | RssAnon %.2f MB | RssFile %.2f MB | VmHWM %.2f MB\n",
 		work_mem.vm_rss_mb, work_mem.rss_anon_mb, work_mem.rss_file_mb, work_mem.vm_hwm_mb)
-	fmt.printf("steady mem   : VmRSS %.2f MB | RssAnon %.2f MB | RssFile %.2f MB | VmHWM %.2f MB\n",
-		steady_mem.vm_rss_mb, steady_mem.rss_anon_mb, steady_mem.rss_file_mb, steady_mem.vm_hwm_mb)
+	fmt.printf("steady mem   : VmRSS %.2f MB | RssAnon %.2f MB | RssFile %.2f MB | VmHWM %.2f MB (peak budget <= %.1f MB)\n",
+		steady_mem.vm_rss_mb, steady_mem.rss_anon_mb, steady_mem.rss_file_mb, steady_mem.vm_hwm_mb, BUDGET_PEAK_RSS_MB)
 
-	return check_budgets(startup_ms, p99_ms, res.allocs, steady_mem.vm_rss_mb)
+	return check_budgets(startup_ms, p99_ms, res.allocs, idle_mem.vm_rss_mb, steady_mem.vm_hwm_mb)
 }
 
 @(private)
@@ -312,7 +314,7 @@ read_mem_stats :: proc(allocator := context.allocator) -> (st: Mem_Stats, ok: bo
 }
 
 @(private, require_results)
-check_budgets :: proc(startup_ms, p99_ms: f64, allocs: i64, rss_mb: f64) -> bool {
+check_budgets :: proc(startup_ms, p99_ms: f64, allocs: i64, idle_rss_mb, peak_hwm_mb: f64) -> bool {
 	ok := true
 	if p99_ms >= BUDGET_P99_MS {
 		fmt.eprintf("FAIL: p99 %.4f ms >= %.1f ms\n", p99_ms, BUDGET_P99_MS)
@@ -326,8 +328,12 @@ check_budgets :: proc(startup_ms, p99_ms: f64, allocs: i64, rss_mb: f64) -> bool
 		fmt.eprintf("FAIL: startup %.3f ms >= %.1f ms\n", startup_ms, BUDGET_STARTUP_MS)
 		ok = false
 	}
-	if rss_mb > BUDGET_RSS_MB {
-		fmt.eprintf("FAIL: VmRSS %.2f MB > %.1f MB\n", rss_mb, BUDGET_RSS_MB)
+	if idle_rss_mb > BUDGET_IDLE_RSS_MB {
+		fmt.eprintf("FAIL: idle VmRSS %.2f MB > %.1f MB\n", idle_rss_mb, BUDGET_IDLE_RSS_MB)
+		ok = false
+	}
+	if peak_hwm_mb > BUDGET_PEAK_RSS_MB {
+		fmt.eprintf("FAIL: peak VmHWM %.2f MB > %.1f MB\n", peak_hwm_mb, BUDGET_PEAK_RSS_MB)
 		ok = false
 	}
 	return ok

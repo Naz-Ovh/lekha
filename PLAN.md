@@ -8,7 +8,7 @@ Status: the spec is final. Last updated 2026-12-22.
 ## 1. Goals
 
 - **Instant typing.** One key press, from the key event to the preedit and candidates being sent, takes under 1 ms at p99. It allocates nothing on the heap.
-- **Fast and lean.** Startup is under 50 ms and resident memory is 20 MB or less. Both are measured, never estimated.
+- **Fast and lean.** Startup is under 50 ms, idle memory is 8 MB or less, and peak memory is 12 MB or less. Both are measured, never estimated.
 - **Easy setup on any distro.** The `lekha` binary handles its own installation and desktop configuration. `lekha doctor` lists what is missing and prints the exact install command.
 - **Predictable typing.** The first candidate is always exactly what Avro produces from the typed letters. Lekha never silently changes what the user typed.
 

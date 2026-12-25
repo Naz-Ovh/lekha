@@ -106,12 +106,14 @@ Measured with `just bench` (`-o:speed`) across 5,493 words (49,129 key events):
 
 | Metric | Measured | Budget |
 |---|---:|---:|
-| Startup (`blob_open` + `picks_create` + `session_create`) | `4.275 ms` | `< 50 ms` |
-| Latency per key (p50) | `12.96 µs` | — |
-| Latency per key (p99) | `107.33 µs` | `< 1 ms` |
-| Latency per key (max) | `1.06 ms` | — |
+| Startup (`blob_open` + `picks_create` + `session_create`) | `3.29 ms` | `< 50 ms` |
+| Latency per key (p50) | `8.60 µs` | — |
+| Latency per key (p99) | `85.41 µs` | `< 1 ms` |
+| Latency per key (max) | `0.58 ms` | — |
+| `phonetic.convert` avg | `0.50 µs` | — |
 | Post-startup heap allocations | `0` (`0 bytes`) | `0` |
-| Resident memory (`VmRSS`) | `11.25 MB` | `<= 20 MB` |
+| Idle memory (`VmRSS` / `RssAnon`) | `7.43 MB` / `0.25 MB` | `<= 8 MB` |
+| Peak memory (`VmHWM`) | `10.04 MB` | `<= 12 MB` |
 
 ## Licenses
 
