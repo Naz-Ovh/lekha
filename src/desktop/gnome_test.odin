@@ -5,6 +5,7 @@ package desktop
 import "core:strings"
 import "core:testing"
 import "lekha:config"
+import "lekha:version"
 
 @(private)
 free_gnome_plan :: proc(p: ^Plan) {
@@ -109,7 +110,9 @@ test_gnome_setup_adds_and_writes_system_path :: proc(t: ^testing.T) {
 		testing.expect_value(t, w.path, "/usr/share/ibus/component/lekha.xml")
 		testing.expect_value(t, w.sudo, true)
 		testing.expect(t, strings.contains(w.content, "<exec>/opt/lekha/lekha ibus</exec>"), "exec substituted")
-		testing.expect(t, !strings.contains(w.content, "@EXEC@"), "no leftover placeholder")
+		testing.expect(t, !strings.contains(w.content, "@EXEC@"), "no leftover exec placeholder")
+		testing.expect(t, strings.contains(w.content, version.current()), "version substituted")
+		testing.expect(t, !strings.contains(w.content, "@VERSION@"), "no leftover version placeholder")
 	}
 	r1, r1_ok := plan.actions[1].(Run)
 	if testing.expect(t, r1_ok, "action 1 should be Run") {

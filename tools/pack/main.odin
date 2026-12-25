@@ -9,6 +9,7 @@ import "core:sort"
 import "core:strings"
 import "onaz:pack"
 import core "onaz:pack/core"
+import "lekha:version"
 
 @(private)
 PKG_ID :: "lekha"
@@ -22,8 +23,6 @@ PKG_MAINTAINER :: "Lekha contributors <https://github.com/lekha-im/lekha>"
 PKG_HOMEPAGE :: "https://github.com/lekha-im/lekha"
 @(private)
 PKG_LICENSE :: "zlib"
-@(private)
-DEFAULT_VERSION :: "0.1.0"
 @(private)
 DEFAULT_BIN_PATH :: "lekha"
 @(private)
@@ -172,7 +171,7 @@ resolve_version :: proc() -> string {
 	if found {
 		delete(val)
 	}
-	cloned, _ := strings.clone(DEFAULT_VERSION, context.allocator)
+	cloned, _ := strings.clone(version.current(), context.allocator)
 	return cloned
 }
 
@@ -184,7 +183,8 @@ load_payload :: proc(bin_path, ver: string) -> (p: Payload, err: core.Error) {
 	lic_data := read_required_file(LICENSE_PATH, context.allocator) or_return
 	notice_data := read_required_file(NOTICE_PATH, context.allocator) or_return
 
-	xml_str, _ := strings.replace_all(string(xml_tpl), "@EXEC@", INSTALL_BIN_PATH, context.allocator)
+	xml_with_exec, _ := strings.replace_all(string(xml_tpl), "@EXEC@", INSTALL_BIN_PATH, context.temp_allocator)
+	xml_str, _ := strings.replace_all(xml_with_exec, "@VERSION@", ver, context.allocator)
 	desk_str, _ := strings.replace_all(string(desk_tpl), "@EXEC@", INSTALL_BIN_PATH, context.allocator)
 	xml_bytes := transmute([]u8)xml_str
 	desk_bytes := transmute([]u8)desk_str

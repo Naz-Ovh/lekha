@@ -6,6 +6,7 @@ import "core:fmt"
 import "core:os"
 import "core:strings"
 import "lekha:config"
+import "lekha:version"
 
 @(private)
 GNOME_XML_TEMPLATE :: #load("../../install/lekha.xml.in", string)
@@ -263,11 +264,16 @@ sources_equal :: proc(a, b: [][2]string) -> bool {
 
 @(private, require_results)
 gnome_xml_content :: proc(exe_path: string) -> (content: string, ok: bool) {
-	rendered, was_alloc := strings.replace_all(GNOME_XML_TEMPLATE, "@EXEC@", exe_path)
-	if !was_alloc {
+	with_exec, exec_alloc := strings.replace_all(GNOME_XML_TEMPLATE, "@EXEC@", exe_path)
+	if !exec_alloc {
 		return "", false
 	}
-	return rendered, true
+	rendered, ver_alloc := strings.replace_all(with_exec, "@VERSION@", version.current())
+	if ver_alloc {
+		delete(with_exec)
+		return rendered, true
+	}
+	return with_exec, true
 }
 
 @(private, require_results)

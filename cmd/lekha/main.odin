@@ -5,8 +5,7 @@ import "core:os"
 import "lekha:backend/ibus"
 import "lekha:backend/kwin"
 import "lekha:desktop"
-
-LEKHA_VERSION :: "0.1.0"
+import "lekha:version"
 
 main :: proc() {
 	if len(os.args) < 2 {
@@ -16,7 +15,7 @@ main :: proc() {
 	cmd := os.args[1]
 	switch cmd {
 	case "version":
-		fmt.printfln("lekha %s", LEKHA_VERSION)
+		fmt.printfln("lekha %s", version.current())
 	case "licenses":
 		print_licenses()
 	case "ibus":

@@ -3,7 +3,7 @@
 	<name>org.freedesktop.IBus.Lekha</name>
 	<description>Lekha Bangla Input Method</description>
 	<exec>@EXEC@ ibus</exec>
-	<version>0.1.0</version>
+	<version>@VERSION@</version>
 	<author>Lekha contributors</author>
 	<license>zlib</license>
 	<homepage>https://github.com/lekha-im/lekha</homepage>

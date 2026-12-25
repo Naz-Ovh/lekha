@@ -1,0 +1,12 @@
+pre-commit:
+  commands:
+    check-version:
+      run: ./scripts/check-version.sh
+
+pre-push:
+  parallel: true
+  commands:
+    check-version:
+      run: ./scripts/check-version.sh
+    gate:
+      run: just check && just test

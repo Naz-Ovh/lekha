@@ -37,3 +37,7 @@ pack: release
 
 # Alias for pack: build release packages into build/pkg/
 package: pack
+
+# Verify VERSION is valid SemVer and >= highest git tag
+check-version:
+    ./scripts/check-version.sh
