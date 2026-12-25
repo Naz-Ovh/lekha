@@ -113,13 +113,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PRERELEASE: ${{ steps.tag.outputs.prerelease }}
+          VERSION: ${{ steps.tag.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           args=(
             release create "$GITHUB_REF_NAME"
             --title "Lekha $GITHUB_REF_NAME"
-            --generate-notes
+            --notes-file "docs/changelog/${VERSION}.md"
           )
           if [ "$PRERELEASE" = "true" ]; then
             args+=(--prerelease)

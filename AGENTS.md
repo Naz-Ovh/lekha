@@ -11,6 +11,7 @@ Lekha (লেখা): a performance and low RAM usage focused Bangla input metho
 - **English Clearity**: Don't write ambigious english docs, or chat response.  keep paragraphshort, use proper puntuation, sentence breaking and format to give a joyful reading experience.
 - **Refactoring**: Don't refactor what I haven't asked for, only change what I ask. if any vulnerbility, security loophole, backdated code, unused code exist don't change silently, ask for it. 
 - **Dependency**: don't pick dependency silently, ask for before install. prefer modern toolchain and latest dependency over perfect, old or slow depdency. least stable dependency is acceptable. 
+- **Release Changelog**: Every release version in `VERSION` must have a matching changelog file at `docs/changelog/<VERSION>.md`. Whenever preparing or bumping a release, generate all user-visible changes since the previous tag into `docs/changelog/<VERSION>.md` before committing or tagging. `scripts/check-version.sh` enforces this file as a hard requirement.
 
 
 

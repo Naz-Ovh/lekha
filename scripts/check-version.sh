@@ -46,6 +46,12 @@ ver_pat=$((10#${BASH_REMATCH[3]}))
 ver_pre="${BASH_REMATCH[4]:-}"
 ver_pre="${ver_pre#-}"
 
+changelog_file="$repo_root/docs/changelog/$version.md"
+if [ ! -f "$changelog_file" ] || [ -z "$(tr -d '[:space:]' < "$changelog_file")" ]; then
+	printf 'error: missing or empty changelog file: docs/changelog/%s.md\n' "$version" >&2
+	exit 1
+fi
+
 # Returns 0 if prerelease string A > B under SemVer 2.0.0 rules.
 prerelease_gt() {
 	local a="$1" b="$2"
