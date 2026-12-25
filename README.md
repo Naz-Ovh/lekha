@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lekha-readme-dark.svg">
+  <img src="docs/brand/lekha-readme.svg" alt="Lekha. Type lekha, get লেখা, every time. Fast Bangla typing for Linux, ready in one command." width="100%">
+</picture>
+
 # Lekha (লেখা)
 
 Lekha is a fast, low-memory Bangla input method for Linux on Wayland. It is written in Odin on the [onaz](vendor/onaz) collection and ships as a single binary named `lekha`.
