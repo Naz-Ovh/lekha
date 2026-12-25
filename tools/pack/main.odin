@@ -304,10 +304,16 @@ record_artifact :: proc(p: Payload, out_dir, key, fname: string, data: []u8) -> 
 	return .None
 }
 
+@(private)
+sanitize_pkg_ver :: proc(ver, repl: string) -> string {
+	out, _ := strings.replace_all(ver, "-", repl, context.temp_allocator)
+	return out
+}
+
 @(private, require_results)
 build_deb :: proc(p: Payload, out_dir: string) -> core.Error {
 	d_arch := "arm64" if p.arch == "aarch64" else "amd64"
-	deb_ver := fmt.tprintf("%s-1", p.ver)
+	deb_ver := fmt.tprintf("%s-1", sanitize_pkg_ver(p.ver, "~"))
 	ctrl_txt := deb_control_text(p, deb_ver, d_arch)
 	md5_txt := deb_md5sums(p.tree)
 	postinst := fmt.tprintf("#!/bin/sh\nset -e\nif [ \"$1\" = \"configure\" ]; then\n\t%sfi\n", POST_INSTALL_CMD)
@@ -401,7 +407,7 @@ build_pacman :: proc(p: Payload, out_dir: string) -> core.Error {
 		fmt.eprintln("pack: zstd CLI not found; required for .pkg.tar.zst")
 		return .Tool_Missing
 	}
-	pkg_ver := fmt.tprintf("%s-1", p.ver)
+	pkg_ver := fmt.tprintf("%s-1", sanitize_pkg_ver(p.ver, "."))
 	installed := u64(0)
 	for e in p.tree {
 		if !e.is_dir {
@@ -479,7 +485,7 @@ build_rpm :: proc(p: Payload, out_dir: string) -> core.Error {
 	main_hdr := rpm_main_header(p) or_return
 	sig_hdr := rpm_sig_header(main_hdr, payload_gz, u32(len(cpio_bytes))) or_return
 
-	nevra := fmt.tprintf("%s-%s-1.%s", PKG_ID, p.ver, p.arch)
+	nevra := fmt.tprintf("%s-%s-1.%s", PKG_ID, sanitize_pkg_ver(p.ver, "~"), p.arch)
 	lead := rpm_lead(nevra, p.arch)
 	pkg, perr := make([]u8, len(lead) + len(sig_hdr) + len(main_hdr) + len(payload_gz), context.temp_allocator)
 	if perr != nil {
@@ -534,8 +540,9 @@ rpm_main_header :: proc(p: Payload) -> (out: []u8, err: core.Error) {
 	h: Rpm_Header
 	h.entries = make([dynamic]Rpm_Tag_Entry, 0, 48, context.temp_allocator)
 	total_size := rpm_add_files(&h, p.tree, p.mtime) or_return
+	rpm_ver := sanitize_pkg_ver(p.ver, "~")
 	rpm_add_str(&h, 1000, .STRING, PKG_ID)
-	rpm_add_str(&h, 1001, .STRING, p.ver)
+	rpm_add_str(&h, 1001, .STRING, rpm_ver)
 	rpm_add_str(&h, 1002, .STRING, "1")
 	rpm_add_str(&h, 1004, .I18NSTRING, PKG_SUMMARY)
 	rpm_add_str(&h, 1005, .I18NSTRING, PKG_DESCRIPTION)
@@ -550,7 +557,7 @@ rpm_main_header :: proc(p: Payload) -> (out: []u8, err: core.Error) {
 	rpm_add_str(&h, 1085, .STRING, "/bin/sh")
 	rpm_add_strs(&h, 1047, []string{PKG_ID})
 	rpm_add_u32(&h, 1112, []u32{8})
-	rpm_add_strs(&h, 1113, []string{fmt.tprintf("%s-1", p.ver)})
+	rpm_add_strs(&h, 1113, []string{fmt.tprintf("%s-1", rpm_ver)})
 	if len(p.glibc) > 0 {
 		rpm_add_u32(&h, 1048, []u32{8 | 4})
 		rpm_add_strs(&h, 1049, []string{"glibc"})

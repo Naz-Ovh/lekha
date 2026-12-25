@@ -1,0 +1,127 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate tag and detect pre-release
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          re='^v([0-9]+)\.([0-9]+)\.([0-9]+)(-(alpha|beta|pre|canary)(\.[0-9A-Za-z-]+)?)?$'
+          if ! [[ "$tag" =~ $re ]]; then
+            printf 'error: tag %q is not a valid SemVer tag (expected vMAJOR.MINOR.PATCH[-(alpha|beta|pre|canary)[.<id>]])\n' "$tag" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          prerelease="false"
+          if [ -n "${BASH_REMATCH[4]:-}" ]; then
+            prerelease="true"
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          printf 'prerelease=%s\n' "$prerelease" >> "$GITHUB_OUTPUT"
+          printf 'Tag %s -> version=%s prerelease=%s\n' "$tag" "$version" "$prerelease"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      # ONAZ_TOKEN is only required if naz-ovh/odin-onaz is a private repository.
+      - name: Checkout vendor/onaz submodule
+        env:
+          ONAZ_TOKEN: ${{ secrets.ONAZ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${ONAZ_TOKEN:-}" ]; then
+            git config --global url."https://x-access-token:${ONAZ_TOKEN}@github.com/".insteadOf "git@github.com:"
+          else
+            git config --global url."https://github.com/".insteadOf "git@github.com:"
+          fi
+          git submodule update --init --recursive
+
+      - name: Verify VERSION matches tag
+        run: ./scripts/check-version.sh --match-tag "$GITHUB_REF_NAME"
+
+      - name: Install system tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd curl tar
+
+      - name: Install just
+        uses: extractions/setup-just@v2
+
+      - name: Install Odin nightly
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset_url="$(curl -fsSL https://api.github.com/repos/odin-lang/Odin/releases/tags/nightly | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          for a in data.get("assets", []):
+              name = a.get("name", "")
+              if "linux-amd64" in name and name.endswith(".tar.gz"):
+                  print(a["browser_download_url"])
+                  break
+          ')"
+          if [ -z "$asset_url" ]; then
+            printf 'error: could not locate Odin linux-amd64 nightly tarball\n' >&2
+            exit 1
+          fi
+          mkdir -p "$HOME/odin"
+          curl -fsSL "$asset_url" | tar -xz --strip-components=1 -C "$HOME/odin"
+          echo "$HOME/odin" >> "$GITHUB_PATH"
+          "$HOME/odin/odin" version
+
+      - name: Gate (check, test, bench)
+        run: |
+          just check
+          just test
+          just bench
+
+      - name: Build release binary and packages
+        env:
+          LEKHA_VERSION: ${{ steps.tag.outputs.version }}
+        run: just package
+
+      - name: Stage release assets and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/release
+          cp ./lekha build/release/lekha-linux-amd64
+          cp build/pkg/lekha_*.deb build/pkg/lekha-*.rpm build/pkg/lekha-*.pkg.tar.zst build/pkg/install.sh build/release/
+          (
+            cd build/release
+            sha256sum lekha-linux-amd64 lekha_*.deb lekha-*.rpm lekha-*.pkg.tar.zst install.sh > SHA256SUMS.txt
+          )
+          ls -lh build/release/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(
+            release create "$GITHUB_REF_NAME"
+            --title "Lekha $GITHUB_REF_NAME"
+            --generate-notes
+          )
+          if [ "$PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}" build/release/*
