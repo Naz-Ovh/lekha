@@ -2,6 +2,8 @@ package main
 
 import "core:fmt"
 import "core:os"
+import "lekha:backend/ibus"
+import "lekha:desktop"
 
 LEKHA_VERSION :: "0.1.0"
 
@@ -16,7 +18,15 @@ main :: proc() {
 		fmt.printfln("lekha %s", LEKHA_VERSION)
 	case "licenses":
 		print_licenses()
-	case "setup", "remove", "doctor", "ibus", "kwin":
+	case "ibus":
+		os.exit(ibus.run())
+	case "setup":
+		os.exit(desktop.run_setup(os.args[2:]))
+	case "remove":
+		os.exit(desktop.run_remove(os.args[2:]))
+	case "doctor":
+		os.exit(desktop.run_doctor(os.args[2:]))
+	case "kwin":
 		fmt.eprintf("lekha %s: not implemented yet\n", cmd)
 		os.exit(2)
 	case:
