@@ -31,7 +31,35 @@ DEFAULT_OUT_DIR :: "build/pkg"
 @(private)
 INSTALL_BIN_PATH :: "/usr/bin/lekha"
 @(private)
-POST_INSTALL_CMD :: "printf '%s\\n' 'Run `lekha setup` to enable Lekha.'\n"
+POST_INSTALL_CMD :: `lekha_setup_ok=0
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] && [ -x /usr/bin/lekha ]; then
+	uid=$(id -u "$SUDO_USER" 2>/dev/null || true)
+	if [ -n "$uid" ] && [ -S "/run/user/$uid/bus" ]; then
+		if command -v runuser >/dev/null 2>&1; then
+			runuser -u "$SUDO_USER" -- env \
+				"XDG_RUNTIME_DIR=/run/user/$uid" \
+				"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus" \
+				sh -c '
+if command -v systemctl >/dev/null 2>&1; then
+	while IFS= read -r kv; do
+		case "$kv" in
+			WAYLAND_DISPLAY=*|XDG_SESSION_TYPE=*|XDG_CURRENT_DESKTOP=*) export "$kv" ;;
+		esac
+	done <<EOF
+$(systemctl --user show-environment 2>/dev/null || true)
+EOF
+fi
+/usr/bin/lekha setup
+' && lekha_setup_ok=1 || true
+		fi
+	fi
+fi
+if [ "$lekha_setup_ok" -eq 1 ]; then
+	printf '%s\n' 'Lekha has been enabled. Switch layouts with Super+Space.'
+else
+	printf '%s\n' 'Run lekha setup to enable Lekha.'
+fi
+`
 @(private)
 IBUS_XML_TEMPLATE :: "install/lekha.xml.in"
 @(private)
@@ -43,7 +71,7 @@ NOTICE_PATH :: "data/NOTICE"
 @(private)
 MANIFEST_FILE :: "linux-manifest.json"
 @(private)
-ARCH_INSTALL_SCRIPT :: "post_install() {\n\tprintf '%s\\n' 'Run `lekha setup` to enable Lekha.'\n}\n\npost_upgrade() {\n\tpost_install\n}\n"
+ARCH_INSTALL_SCRIPT :: "post_install() {\n" + POST_INSTALL_CMD + "}\n\npost_upgrade() {\n\tpost_install\n}\n"
 
 @(private)
 Pack_Args :: struct {

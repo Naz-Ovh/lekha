@@ -166,3 +166,30 @@ test_plan_apply_stops_on_failure :: proc(t: ^testing.T) {
 	testing.expect(t, os.exists(before_path), "action before failure should have run")
 	testing.expect(t, !os.exists(after_path), "action after failure must not run")
 }
+
+@(test)
+test_plan_apply_sudo_write_skips_matching :: proc(t: ^testing.T) {
+	dir, ok := make_plan_temp_dir(t)
+	if !ok {
+		return
+	}
+	defer {
+		os.remove_all(dir)
+		delete(dir)
+	}
+
+	target, err := strings.concatenate({dir, "/same.txt"})
+	if !testing.expect_value(t, err, nil) {
+		return
+	}
+	defer delete(target)
+
+	testing.expect_value(t, sys.write_atomic(target, transmute([]byte)string("exact")), nil)
+
+	plan: Plan
+	defer delete(plan.actions)
+	defer delete(plan.notes)
+
+	append(&plan.actions, Write_File{path = target, content = "exact", sudo = true})
+	testing.expect_value(t, plan_apply(&plan, false), true)
+}

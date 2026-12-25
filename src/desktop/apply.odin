@@ -45,7 +45,26 @@ run_cmd :: proc(argv: []string) -> bool {
 }
 
 @(private)
+bytes_equal :: proc(a, b: []byte) -> bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i in 0 ..< len(a) {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+@(private)
 apply_write_sudo :: proc(path: string, data: []byte) -> bool {
+	if existing, rerr := sys.read_file(path, len(data) + 1); rerr == nil {
+		defer delete(existing)
+		if len(existing) == len(data) && bytes_equal(existing, data) {
+			return true
+		}
+	}
 	f, ferr := os.create_temp_file("", "lekha-install-*")
 	if ferr != nil {
 		fmt.eprintfln("error: create temp file for %s: %v", path, ferr)
