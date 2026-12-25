@@ -34,3 +34,6 @@ bench: dict
 # Build release packages (.deb, .rpm, .pkg.tar.zst, install.sh) into build/pkg/
 pack: release
     odin run tools/pack -collection:onaz=vendor/onaz/lib -collection:lekha=src
+
+# Alias for pack: build release packages into build/pkg/
+package: pack
