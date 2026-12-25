@@ -1,5 +1,6 @@
 package search
 
+import "core:mem"
 import "lekha:engine/dict"
 import "lekha:engine/phonetic"
 
@@ -24,51 +25,60 @@ Options :: struct {
 // Reusable, allocation-free candidate list builder backed by fixed internal buffers.
 Suggester :: struct {
 	blob:             ^dict.Blob,
-	walker_a:         ^Walker,
-	walker_b:         ^Walker,
+	walker:           ^Walker,
 	dict_words:       [MAX_DICT_CANDIDATES]Ranked_Word,
 	dict_count:       int,
 	dict_pool:        [DICT_POOL_BYTES]byte,
 	dict_pool_used:   int,
 	exact_buf:        [CONVERT_BUF_BYTES]byte,
 	exact_len:        int,
+	exact_runes:      [MAX_DISTANCE_RUNES]rune,
+	exact_rune_len:   int,
 	result_pool:      [RESULT_POOL_BYTES]byte,
 	result_pool_used: int,
 	result:           [MAX_CANDIDATES]string,
 	result_count:     int,
 }
 
-// Allocates a Suggester and its internal dictionary walkers once using allocator.
+// Allocates a Suggester and its internal dictionary walker once using allocator.
 @(require_results)
 suggester_create :: proc(b: ^dict.Blob, allocator := context.allocator) -> ^Suggester {
-	s, s_err := new(Suggester, allocator)
-	if s_err != .None || s == nil {
+	s_raw, s_err := mem.alloc_bytes_non_zeroed(size_of(Suggester), align_of(Suggester), allocator)
+	if s_err != .None || len(s_raw) < size_of(Suggester) {
 		return nil
 	}
-	wa, wa_err := new(Walker, allocator)
-	if wa_err != .None || wa == nil {
-		free(s, allocator)
+	w_raw, w_err := mem.alloc_bytes_non_zeroed(size_of(Walker), align_of(Walker), allocator)
+	if w_err != .None || len(w_raw) < size_of(Walker) {
+		free(raw_data(s_raw), allocator)
 		return nil
 	}
-	wb, wb_err := new(Walker, allocator)
-	if wb_err != .None || wb == nil {
-		free(wa, allocator)
-		free(s, allocator)
-		return nil
+	w := (^Walker)(raw_data(w_raw))
+	w.state_count = 0
+	w.word_count = 0
+	w.truncated = false
+	w.seen_gen = 0
+	for i in 0 ..< FRONTIER_SEEN_SLOTS {
+		w.seen_gens[i] = 0
 	}
+
+	s := (^Suggester)(raw_data(s_raw))
 	s.blob = b
-	s.walker_a = wa
-	s.walker_b = wb
+	s.walker = w
+	s.dict_count = 0
+	s.dict_pool_used = 0
+	s.exact_len = 0
+	s.exact_rune_len = 0
+	s.result_pool_used = 0
+	s.result_count = 0
 	return s
 }
 
-// Releases a Suggester and its internal dictionary walkers.
+// Releases a Suggester and its internal dictionary walker.
 suggester_destroy :: proc(s: ^Suggester, allocator := context.allocator) {
 	if s == nil {
 		return
 	}
-	free(s.walker_b, allocator)
-	free(s.walker_a, allocator)
+	free(s.walker, allocator)
 	free(s, allocator)
 }
 
@@ -121,10 +131,11 @@ dict_collect_word :: proc(s: ^Suggester, word: string) {
 	start := s.dict_pool_used
 	copy(s.dict_pool[start:], word)
 	s.dict_pool_used += len(word)
-	exact := string(s.exact_buf[:s.exact_len])
+	word_runes: [MAX_DISTANCE_RUNES]rune
+	wn := decode_capped_runes(string(s.dict_pool[start:s.dict_pool_used]), word_runes[:])
 	s.dict_words[s.dict_count] = Ranked_Word{
 		text = string(s.dict_pool[start:s.dict_pool_used]),
-		dist = edit_distance(string(s.dict_pool[start:s.dict_pool_used]), exact),
+		dist = edit_distance_runes(word_runes[:wn], s.exact_runes[:s.exact_rune_len]),
 	}
 	s.dict_count += 1
 }
@@ -159,6 +170,7 @@ suggest :: proc(s: ^Suggester, typed: string, pick: string, opts: Options) -> []
 	max_cands := clamp(opts.max_candidates, 1, MAX_CANDIDATES)
 	exact := convert_or_raw(typed, s.exact_buf[:])
 	s.exact_len = len(exact)
+	s.exact_rune_len = decode_capped_runes(exact, s.exact_runes[:])
 
 	// Index 0 is always the exact Avro conversion.
 	_ = result_append(s, exact, max_cands)
@@ -176,15 +188,15 @@ suggest :: proc(s: ^Suggester, typed: string, pick: string, opts: Options) -> []
 	}
 
 	if s.blob != nil && s.result_count < body_limit {
-		word_count, _ := walker_run(s.walker_a, s.blob, typed)
+		word_count, _ := walker_run(s.walker, s.blob, typed)
 		word_buf: [MAX_WORD_BYTES]byte
 		for i in 0 ..< word_count {
-			wn, wok := walker_word(s.walker_a, i, word_buf[:])
+			wn, wok := walker_word(s.walker, i, word_buf[:])
 			if wok {
 				dict_collect_word(s, string(word_buf[:wn]))
 			}
 		}
-		suffix_run(s.walker_b, s.blob, typed, suffix_emit_cb, s)
+		suffix_run(s.walker, s.blob, typed, suffix_emit_cb, s)
 		sort_ranked_words(s.dict_words[:s.dict_count])
 		for i in 0 ..< s.dict_count {
 			if s.result_count >= body_limit {

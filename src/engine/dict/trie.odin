@@ -131,6 +131,16 @@ trie_is_word :: proc(t: Trie, n: Node) -> bool {
 	return (trie_get_u16(t.raw, off + 10) & 1) != 0
 }
 
+// Reports whether node n has at least one child in the trie.
+trie_has_children :: proc(t: Trie, n: Node) -> bool {
+	idx := int(u32(n))
+	if idx < 0 || idx >= t.node_count {
+		return false
+	}
+	off := 4 + idx * trie_node_size
+	return trie_get_u16(t.raw, off + 8) > 0
+}
+
 // Returns the number of nodes including the root.
 trie_node_count :: proc(t: Trie) -> int {
 	return t.node_count

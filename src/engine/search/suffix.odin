@@ -96,9 +96,18 @@ suffix_run :: proc(
 	}
 	fixed := string(fixed_buf[:fixed_len])
 
+	max_suf := dict.str_map_max_key_len(b.suffix)
+	if max_suf <= 0 {
+		return
+	}
+	start_i := 1
+	if len(fixed) - max_suf > start_i {
+		start_i = len(fixed) - max_suf
+	}
+
 	word_buf: [MAX_WORD_BYTES]byte
 	joined_buf: [MAX_WORD_BYTES]byte
-	for i in 1 ..< len(fixed) {
+	for i in start_i ..< len(fixed) {
 		suffix_key := fixed[i:]
 		idx, found := dict.str_map_find(b.suffix, suffix_key)
 		if !found {
@@ -109,7 +118,7 @@ suffix_run :: proc(
 			continue
 		}
 
-		word_count, _ := walker_run(w, b, fixed[:i])
+		word_count, _ := walker_run_fixed(w, b, fixed[:i])
 		for wi in 0 ..< word_count {
 			wn, wok := walker_word(w, wi, word_buf[:])
 			if !wok {

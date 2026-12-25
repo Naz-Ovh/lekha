@@ -4,6 +4,8 @@ import "lekha:engine/dict"
 
 @(private)
 MAX_PIECE_DEPTH :: MAX_SEGMENTS * 2 + 1
+@(private)
+FRONTIER_SEEN_SLOTS :: 4096
 
 @(private)
 State :: struct {
@@ -19,6 +21,42 @@ Walker :: struct {
 	word_states: [MAX_WORDS]i32,
 	word_count:  int,
 	truncated:   bool,
+	seen_nodes:  [FRONTIER_SEEN_SLOTS]u32,
+	seen_gens:   [FRONTIER_SEEN_SLOTS]u32,
+	seen_gen:    u32,
+}
+
+@(private)
+walker_seen_reset :: proc(w: ^Walker) {
+	w.seen_gen += 1
+	if w.seen_gen == 0 {
+		for i in 0 ..< FRONTIER_SEEN_SLOTS {
+			w.seen_gens[i] = 0
+		}
+		w.seen_gen = 1
+	}
+}
+
+@(private)
+walker_seen_insert :: proc(w: ^Walker, node: dict.Node) -> bool {
+	mask := u32(FRONTIER_SEEN_SLOTS - 1)
+	id := u32(node)
+	h := id * 2654435761
+	slot := int(h & mask)
+	gen := w.seen_gen
+	for _ in 0 ..< FRONTIER_SEEN_SLOTS {
+		if w.seen_gens[slot] != gen {
+			w.seen_gens[slot] = gen
+			w.seen_nodes[slot] = id
+			return true
+		}
+		if w.seen_nodes[slot] == id {
+			return false
+		}
+		slot = (slot + 1) & int(mask)
+	}
+	// Table full: allow push so correctness is never affected.
+	return true
 }
 
 @(private)
@@ -44,13 +82,27 @@ walker_expand_segment :: proc(
 	old_start := front_start^
 	old_end := front_end^
 	new_start := w.state_count
-	val_count := dict.str_map_val_count(b.patterns, seg.key)
+	optional := (dict.str_map_flags(b.patterns, seg.key) & 1) != 0 && !is_first
+	walker_seen_reset(w)
+	if optional {
+		for pi in old_start ..< old_end {
+			_ = walker_seen_insert(w, w.states[pi].node)
+		}
+	}
 
+	val_count := dict.str_map_val_count(b.patterns, seg.key)
 	for vi in 0 ..< val_count {
 		alt := dict.str_map_val(b.patterns, seg.key, vi)
 		for pi in old_start ..< old_end {
-			next_node, ok := dict.trie_walk(b.words, w.states[pi].node, alt)
+			base_node := w.states[pi].node
+			if !dict.trie_has_children(b.words, base_node) {
+				continue
+			}
+			next_node, ok := dict.trie_walk(b.words, base_node, alt)
 			if !ok {
+				continue
+			}
+			if !walker_seen_insert(w, next_node) {
 				continue
 			}
 			if !walker_push(w, State{node = next_node, parent = i32(pi), piece = alt}) {
@@ -62,7 +114,6 @@ walker_expand_segment :: proc(
 		}
 	}
 
-	optional := (dict.str_map_flags(b.patterns, seg.key) & 1) != 0 && !is_first
 	if optional {
 		front_start^ = old_start
 	} else {
@@ -85,10 +136,16 @@ walker_expand_common_suffixes :: proc(
 	suffix_count := dict.str_map_len(b.common_suffixes)
 	for pi in front_start ..< base_end {
 		base_node := w.states[pi].node
+		if !dict.trie_has_children(b.words, base_node) {
+			continue
+		}
 		for ci in 0 ..< suffix_count {
 			suf := dict.str_map_key(b.common_suffixes, ci)
 			next_node, ok := dict.trie_walk(b.words, base_node, suf)
 			if !ok {
+				continue
+			}
+			if !walker_seen_insert(w, next_node) {
 				continue
 			}
 			if !walker_push(w, State{node = next_node, parent = i32(pi), piece = suf}) {
@@ -127,23 +184,18 @@ walker_collect_words :: proc(w: ^Walker, words: dict.Trie, front_start, front_en
 	}
 }
 
-// Walks the dictionary trie for raw roman input using upodesh's pattern segmentation.
-walker_run :: proc(w: ^Walker, b: ^dict.Blob, input: string) -> (word_count: int, truncated: bool) {
-	if w == nil || b == nil {
-		return 0, false
-	}
+// Walks the dictionary trie for already-normalised roman input.
+@(private)
+walker_run_fixed :: proc(w: ^Walker, b: ^dict.Blob, fixed: string) -> (word_count: int, truncated: bool) {
 	w.state_count = 0
 	w.word_count = 0
 	w.truncated = false
-
-	fixed_buf: [MAX_INPUT_BYTES]byte
-	fixed_len, fixed_ok := fix_string(input, fixed_buf[:])
-	if !fixed_ok || fixed_len == 0 {
+	if len(fixed) == 0 {
 		return 0, false
 	}
 
 	segs: [MAX_SEGMENTS]Segment
-	seg_count, complete := segment(b.patterns, string(fixed_buf[:fixed_len]), segs[:])
+	seg_count, complete := segment(b.patterns, fixed, segs[:])
 	if !complete || seg_count == 0 {
 		return 0, false
 	}
@@ -163,6 +215,22 @@ walker_run :: proc(w: ^Walker, b: ^dict.Blob, input: string) -> (word_count: int
 
 	walker_collect_words(w, b.words, front_start, front_end)
 	return w.word_count, w.truncated
+}
+
+// Walks the dictionary trie for raw roman input using upodesh's pattern segmentation.
+walker_run :: proc(w: ^Walker, b: ^dict.Blob, input: string) -> (word_count: int, truncated: bool) {
+	if w == nil || b == nil {
+		return 0, false
+	}
+	fixed_buf: [MAX_INPUT_BYTES]byte
+	fixed_len, fixed_ok := fix_string(input, fixed_buf[:])
+	if !fixed_ok || fixed_len == 0 {
+		w.state_count = 0
+		w.word_count = 0
+		w.truncated = false
+		return 0, false
+	}
+	return walker_run_fixed(w, b, string(fixed_buf[:fixed_len]))
 }
 
 // Reconstructs candidate word i into out by following parent links without allocating.
