@@ -11,3 +11,5 @@
   - Message: fast, predictable, no setup hassle. Write short, attractive lines; do not reuse the user's wording word for word. No benchmark numbers on social images. Lines used: "Type lekha. Get লেখা. Every time.", "Stop fighting autocorrect. Just type.", "Bangla typing that keeps its word."
   - Taste learned: compact, interlocking, at most two pieces, clear at 16px, and it must feel like a keyboard tool, not a drawing app.
   - Not done yet: the icon is not wired into the IBus component, packages or README.
+- Gate (decided 2026-12-26): `just check` and `just test` do not run on every push. The user runs them by hand. The release workflow runs them, plus `just bench`, on every `v*` tag. Do not add the gate back to `lefthook.yml`.
+- Commits (hard rule, 2026-12-26): never add a `Co-Authored-By` line or any other AI credit to commits, pull requests, tags or release notes.
