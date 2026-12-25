@@ -1,15 +1,49 @@
 #+build linux
 
-// IBus backend entry point and blocking poll loop.
+// IBus backend entry point: loads dictionary, picks, config, and runs epoll loop.
 package ibus
 
 import "core:fmt"
-import "core:sys/linux"
+import "core:strings"
+import "lekha:engine/dict"
+import "lekha:store"
+import "lekha:sys"
 import "onaz:platform/linux/dbus"
 
-// run connects to IBus, exports Factory/Engine services, and blocks until exit.
+@(private)
+PICKS_MAX_BYTES :: 4 * 1024 * 1024
+
+// run loads state, connects to IBus, exports services, and blocks until exit.
 run :: proc() -> int {
 	defer free_all(context.temp_allocator)
+
+	blob, berr := dict.blob_open(dict.EMBEDDED)
+	if berr != .None {
+		fmt.eprintfln("ibus: failed to open dictionary blob: %v", berr)
+		return 1
+	}
+
+	picks := store.picks_create(context.allocator)
+	if picks == nil {
+		fmt.eprintln("ibus: failed to allocate picks store")
+		return 1
+	}
+	defer store.picks_destroy(picks, context.allocator)
+
+	picks_path := load_picks(picks)
+	defer if len(picks_path) > 0 {
+		delete(picks_path, context.allocator)
+	}
+
+	cfg_dir := ""
+	if dir, ok := sys.config_dir(context.allocator); ok {
+		cfg_dir = dir
+	}
+	defer if len(cfg_dir) > 0 {
+		delete(cfg_dir, context.allocator)
+	}
+	cfg := load_config(cfg_dir, context.allocator)
+
 	conn, ok := bus_connect()
 	if !ok {
 		fmt.eprintln("ibus: failed to connect to IBus daemon")
@@ -20,8 +54,9 @@ run :: proc() -> int {
 	if !request_component_name(&conn) {
 		return 1
 	}
+
 	svc: Service
-	service_init(&svc, &conn, context.allocator)
+	service_init(&svc, &conn, &blob, picks, cfg, picks_path, cfg_dir, context.allocator)
 	defer service_destroy(&svc)
 
 	if !register_factory(&svc) {
@@ -32,37 +67,29 @@ run :: proc() -> int {
 }
 
 @(private)
-run_event_loop :: proc(svc: ^Service) -> int {
-	fds := [1]linux.Poll_Fd{{fd = dbus.fd(svc.conn), events = {.IN}}}
-	for svc.running {
-		free_all(context.temp_allocator)
-		fds[0].revents = {}
-		n, perr := linux.poll(fds[:], -1)
-		if perr == .EINTR {
-			continue
-		}
-		if perr != nil {
-			fmt.eprintfln("ibus: poll failed: %v", perr)
-			return 1
-		}
-		if n <= 0 {
-			continue
-		}
-		if .NVAL in fds[0].revents {
-			fmt.eprintln("ibus: bus fd invalid")
-			return 1
-		}
-		_, derr := dbus.poll_dispatch(svc.conn)
-		if derr != nil {
-			if derr == dbus.Dbus_Error.Connection_Lost {
-				return 0
-			}
-			fmt.eprintfln("ibus: dispatch failed: %v", derr)
-			return 1
-		}
-		if (.HUP in fds[0].revents || .ERR in fds[0].revents) && !(.IN in fds[0].revents) {
-			return 0
-		}
+load_picks :: proc(picks: ^store.Picks) -> string {
+	dir, ok := sys.data_dir(context.allocator)
+	if !ok {
+		fmt.eprintln("ibus: data directory unavailable, starting with empty picks")
+		return ""
 	}
-	return 0
+	defer delete(dir, context.allocator)
+
+	picks_path, perr := strings.concatenate({dir, "/picks.bin"}, context.allocator)
+	if perr != .None {
+		fmt.eprintfln("ibus: failed to build picks path: %v", perr)
+		return ""
+	}
+
+	data, rerr := sys.read_file(picks_path, PICKS_MAX_BYTES, context.allocator)
+	if rerr != nil {
+		fmt.eprintfln("ibus: picks not loaded (%s: %v), starting empty", picks_path, rerr)
+		return picks_path
+	}
+	defer delete(data, context.allocator)
+
+	if !store.picks_decode(picks, data) {
+		fmt.eprintfln("ibus: picks corrupt (%s), starting empty", picks_path)
+	}
+	return picks_path
 }

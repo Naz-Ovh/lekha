@@ -1,11 +1,16 @@
 #+build linux
 
-// IBus component registration and Factory D-Bus object.
+// IBus component registration, app state, and Factory D-Bus object.
 package ibus
 
 import "base:runtime"
 import "core:fmt"
 import "core:strings"
+import "lekha:config"
+import "lekha:engine/dict"
+import "lekha:engine/session"
+import "lekha:store"
+import "lekha:sys"
 import "onaz:platform/linux/dbus"
 
 COMPONENT_NAME :: "org.freedesktop.IBus.Lekha"
@@ -26,6 +31,8 @@ NAME_FLAG_ALLOW_REPLACEMENT :: u32(1 << 0)
 NAME_FLAG_REPLACE_EXISTING :: u32(1 << 1)
 @(private)
 REQUEST_NAME_TIMEOUT_MS :: i32(5000)
+@(private)
+CONFIG_MAX_BYTES :: 1 * 1024 * 1024
 
 @(private)
 factory_methods := [1]dbus.Method_Sig{
@@ -37,33 +44,130 @@ service_methods := [1]dbus.Method_Sig{
 	{name = "Destroy", in_sig = "", out_sig = ""},
 }
 
-// Service owns the live IBus component state and registered engines.
+// Service owns the live IBus component state, shared resources, and engines.
 Service :: struct {
-	conn:           ^dbus.Connection,
-	allocator:      runtime.Allocator,
-	engines:        [dynamic]Engine,
-	next_engine_id: u64,
-	running:        bool,
+	conn:            ^dbus.Connection,
+	allocator:       runtime.Allocator,
+	blob:            ^dict.Blob,
+	picks:           ^store.Picks,
+	cfg:             config.Config,
+	picks_path:      string,
+	config_dir_path: string,
+	engines:         [dynamic]^Engine,
+	next_engine_id:  u64,
+	running:         bool,
 }
 
 // service_init prepares svc to serve Factory and Engine objects on conn.
-service_init :: proc(svc: ^Service, conn: ^dbus.Connection, allocator := context.allocator) {
+service_init :: proc(
+	svc: ^Service,
+	conn: ^dbus.Connection,
+	blob: ^dict.Blob,
+	picks: ^store.Picks,
+	cfg: config.Config,
+	picks_path: string,
+	config_dir_path: string,
+	allocator := context.allocator,
+) {
 	svc^ = Service{
-		conn      = conn,
-		allocator = allocator,
-		engines   = make([dynamic]Engine, allocator),
-		running   = true,
+		conn            = conn,
+		allocator       = allocator,
+		blob            = blob,
+		picks           = picks,
+		cfg             = cfg,
+		picks_path      = picks_path,
+		config_dir_path = config_dir_path,
+		engines         = make([dynamic]^Engine, allocator),
+		running         = true,
 	}
 }
 
-// service_destroy releases all engine records owned by svc.
+// service_destroy releases all engine objects and sessions owned by svc.
 service_destroy :: proc(svc: ^Service) {
 	for eng in svc.engines {
+		session.session_destroy(eng.session, svc.allocator)
 		delete(eng.path, svc.allocator)
 		delete(eng.name, svc.allocator)
+		free(eng, svc.allocator)
 	}
 	delete(svc.engines)
 	svc^ = {}
+}
+
+// layout_for_engine maps an IBus engine name to its session layout.
+layout_for_engine :: proc(name: string) -> session.Layout {
+	if name == "lekha-probhat" {
+		return .Probhat
+	}
+	return .Avro
+}
+
+// session_options_for builds session options from config and a fixed layout.
+session_options_for :: proc(cfg: config.Config, layout: session.Layout) -> session.Options {
+	return session.Options{
+		layout         = layout,
+		max_candidates = cfg.max_candidates,
+		show_english   = cfg.show_english,
+		autocorrect    = cfg.autocorrect,
+		remember_picks = cfg.remember_picks,
+	}
+}
+
+// load_config reads and parses config_dir/config.toml, logging any warnings.
+load_config :: proc(config_dir: string, allocator := context.allocator) -> config.Config {
+	if len(config_dir) == 0 {
+		return config.DEFAULT
+	}
+	cfg_path, perr := strings.concatenate({config_dir, "/config.toml"}, allocator)
+	if perr != .None {
+		fmt.eprintfln("ibus: failed to build config path: %v", perr)
+		return config.DEFAULT
+	}
+	defer delete(cfg_path, allocator)
+
+	data, rerr := sys.read_file(cfg_path, CONFIG_MAX_BYTES, allocator)
+	if rerr != nil {
+		if rerr != .Not_Exist {
+			fmt.eprintfln("ibus: failed to read config %s: %v", cfg_path, rerr)
+		}
+		return config.DEFAULT
+	}
+	defer delete(data, allocator)
+
+	res := config.config_parse(string(data), allocator)
+	for i in 0 ..< res.warning_count {
+		w := res.warnings[i]
+		fmt.eprintfln("ibus: config warning (%s): %s", w.key, w.reason)
+	}
+	return res.config
+}
+
+// reload_config refreshes svc.cfg and updates every active engine session.
+reload_config :: proc(svc: ^Service) {
+	svc.cfg = load_config(svc.config_dir_path, svc.allocator)
+	for eng in svc.engines {
+		session.session_set_options(eng.session, session_options_for(svc.cfg, eng.layout))
+	}
+}
+
+// save_dirty_picks writes picks.bin atomically if dirty, keeping dirty on failure.
+save_dirty_picks :: proc(svc: ^Service) {
+	if svc.picks == nil || len(svc.picks_path) == 0 {
+		return
+	}
+	if !store.picks_dirty(svc.picks) {
+		return
+	}
+	encoded := store.picks_encode(svc.picks, svc.allocator)
+	if encoded == nil {
+		fmt.eprintln("ibus: failed to encode picks")
+		return
+	}
+	defer delete(encoded, svc.allocator)
+	if err := sys.write_atomic(svc.picks_path, encoded); err != nil {
+		svc.picks.dirty = true
+		fmt.eprintfln("ibus: failed to save picks to %s: %v", svc.picks_path, err)
+	}
 }
 
 // request_component_name claims COMPONENT_NAME on the IBus daemon bus.
@@ -187,10 +291,30 @@ handle_factory_service_method :: proc(user: rawptr, conn: ^dbus.Connection, msg:
 create_engine :: proc(svc: ^Service, name: string) -> (path: string, ok: bool) {
 	svc.next_engine_id += 1
 	engine_path := fmt.aprintf("%s%d", ENGINE_PATH_PREFIX, svc.next_engine_id, allocator = svc.allocator)
-	engine_name, err := strings.clone(name, svc.allocator)
-	if err != nil {
+	engine_name, nerr := strings.clone(name, svc.allocator)
+	if nerr != nil {
 		delete(engine_path, svc.allocator)
 		return "", false
+	}
+	layout := layout_for_engine(name)
+	sess := session.session_create(svc.blob, svc.picks, session_options_for(svc.cfg, layout), svc.allocator)
+	if sess == nil {
+		delete(engine_path, svc.allocator)
+		delete(engine_name, svc.allocator)
+		return "", false
+	}
+	eng, eerr := new(Engine, svc.allocator)
+	if eerr != .None || eng == nil {
+		session.session_destroy(sess, svc.allocator)
+		delete(engine_path, svc.allocator)
+		delete(engine_name, svc.allocator)
+		return "", false
+	}
+	eng^ = Engine{
+		path    = engine_path,
+		name    = engine_name,
+		layout  = layout,
+		session = sess,
 	}
 	if rerr := dbus.register_object(
 		svc.conn,
@@ -200,8 +324,7 @@ create_engine :: proc(svc: ^Service, name: string) -> (path: string, ok: bool) {
 		svc,
 		engine_methods[:],
 	); rerr != nil {
-		delete(engine_path, svc.allocator)
-		delete(engine_name, svc.allocator)
+		free_engine(svc, eng)
 		return "", false
 	}
 	if rerr := dbus.register_object(
@@ -213,12 +336,25 @@ create_engine :: proc(svc: ^Service, name: string) -> (path: string, ok: bool) {
 		service_methods[:],
 	); rerr != nil {
 		_ = dbus.unregister_object(svc.conn, engine_path, ENGINE_IFACE)
-		delete(engine_path, svc.allocator)
-		delete(engine_name, svc.allocator)
+		free_engine(svc, eng)
 		return "", false
 	}
-	append(&svc.engines, Engine{path = engine_path, name = engine_name})
+	_, aerr := append(&svc.engines, eng)
+	if aerr != .None {
+		_ = dbus.unregister_object(svc.conn, engine_path, ENGINE_IFACE)
+		_ = dbus.unregister_object(svc.conn, engine_path, SERVICE_IFACE)
+		free_engine(svc, eng)
+		return "", false
+	}
 	return engine_path, true
+}
+
+@(private)
+free_engine :: proc(svc: ^Service, eng: ^Engine) {
+	session.session_destroy(eng.session, svc.allocator)
+	delete(eng.path, svc.allocator)
+	delete(eng.name, svc.allocator)
+	free(eng, svc.allocator)
 }
 
 @(private)
@@ -230,8 +366,7 @@ destroy_engine :: proc(svc: ^Service, conn: ^dbus.Connection, path: string) {
 	eng := svc.engines[idx]
 	_ = dbus.unregister_object(conn, eng.path, ENGINE_IFACE)
 	_ = dbus.unregister_object(conn, eng.path, SERVICE_IFACE)
-	delete(eng.path, svc.allocator)
-	delete(eng.name, svc.allocator)
+	free_engine(svc, eng)
 	ordered_remove(&svc.engines, idx)
 }
 

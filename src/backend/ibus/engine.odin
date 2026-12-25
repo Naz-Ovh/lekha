@@ -1,36 +1,27 @@
 #+build linux
 
-// IBus Engine D-Bus handler with spike fake candidates.
+// IBus Engine D-Bus handler wired to lekha:engine/session.
 package ibus
 
 import "core:fmt"
 import "core:unicode/utf8"
+import "lekha:engine/session"
 import "onaz:platform/linux/dbus"
 
 ENGINE_IFACE :: "org.freedesktop.IBus.Engine"
 
-@(private)
+IBUS_SHIFT_MASK :: u32(1 << 0)
+IBUS_CONTROL_MASK :: u32(1 << 2)
+IBUS_MOD1_MASK :: u32(1 << 3)
+IBUS_MOD4_MASK :: u32(1 << 6)
+IBUS_MOD5_MASK :: u32(1 << 7)
+IBUS_SUPER_MASK :: u32(1 << 26)
 IBUS_RELEASE_MASK :: u32(1 << 30)
+
 @(private)
 IBUS_PREEDIT_COMMIT :: u32(1)
 @(private)
 SIGNAL_TIMEOUT_MS :: i32(1000)
-
-@(private)
-KEY_SPACE :: u32(0x20)
-@(private)
-KEY_ESCAPE :: u32(0xff1b)
-@(private)
-KEY_LEFT :: u32(0xff51)
-@(private)
-KEY_UP :: u32(0xff52)
-@(private)
-KEY_RIGHT :: u32(0xff53)
-@(private)
-KEY_DOWN :: u32(0xff54)
-
-@(private)
-fake_cands := [3]string{"লেখা", "লেখক", "লেখো"}
 
 @(private)
 engine_methods := [23]dbus.Method_Sig{
@@ -59,12 +50,37 @@ engine_methods := [23]dbus.Method_Sig{
 	{name = "PanelExtensionRegisterKeys", in_sig = "v", out_sig = ""},
 }
 
-// Engine tracks one exported IBus engine object and its popup state.
+// Engine tracks one exported IBus engine object and its composing session.
 Engine :: struct {
-	path:         string,
-	name:         string,
-	popup_active: bool,
-	cursor:       int,
+	path:    string,
+	name:    string,
+	layout:  session.Layout,
+	session: ^session.Session,
+}
+
+// translate_key maps an IBus (keyval, state) pair into a session.Key.
+translate_key :: proc(keyval, state: u32) -> session.Key {
+	mods: session.Mods
+	if (state & IBUS_SHIFT_MASK) != 0 {
+		mods += {.Shift}
+	}
+	if (state & IBUS_CONTROL_MASK) != 0 {
+		mods += {.Ctrl}
+	}
+	if (state & IBUS_MOD1_MASK) != 0 {
+		mods += {.Alt}
+	}
+	if (state & (IBUS_MOD4_MASK | IBUS_SUPER_MASK)) != 0 {
+		mods += {.Super}
+	}
+	if (state & IBUS_MOD5_MASK) != 0 {
+		mods += {.AltGr}
+	}
+	return session.Key{
+		keysym  = keyval,
+		mods    = mods,
+		pressed = (state & IBUS_RELEASE_MASK) == 0,
+	}
 }
 
 @(private)
@@ -78,9 +94,14 @@ handle_engine_method :: proc(user: rawptr, conn: ^dbus.Connection, msg: ^dbus.Me
 		fmt.eprintfln("ibus: %s %s.%s (unknown engine)", path, iface, member)
 		return false
 	}
+	eng := svc.engines[idx]
 	switch member {
 	case "ProcessKeyEvent":
-		return process_key_event(svc, idx, conn, msg)
+		return process_key_event(svc, eng, conn, msg)
+	case "FocusOut":
+		return handle_focus_out(svc, eng, conn, msg)
+	case "Reset":
+		return handle_reset(eng, conn, msg)
 	case "SetCursorLocation",
 	     "ProcessHandWritingEvent",
 	     "CancelHandWriting",
@@ -91,9 +112,7 @@ handle_engine_method :: proc(user: rawptr, conn: ^dbus.Connection, msg: ^dbus.Me
 	     "CandidateClicked",
 	     "FocusIn",
 	     "FocusInId",
-	     "FocusOut",
 	     "FocusOutId",
-	     "Reset",
 	     "Enable",
 	     "Disable",
 	     "PageUp",
@@ -132,7 +151,7 @@ handle_engine_service_method :: proc(user: rawptr, conn: ^dbus.Connection, msg: 
 }
 
 @(private)
-process_key_event :: proc(svc: ^Service, idx: int, conn: ^dbus.Connection, msg: ^dbus.Message) -> bool {
+process_key_event :: proc(svc: ^Service, eng: ^Engine, conn: ^dbus.Connection, msg: ^dbus.Message) -> bool {
 	path := dbus.msg_str(msg.path)
 	iface := dbus.msg_str(msg.interface)
 	r := dbus.reader_make(msg.body)
@@ -146,11 +165,23 @@ process_key_event :: proc(svc: ^Service, idx: int, conn: ^dbus.Connection, msg: 
 		}
 		return true
 	}
-	handled := apply_key_event(&svc.engines[idx], conn, keyval, state)
-	fmt.eprintfln("ibus: %s %s.ProcessKeyEvent keyval=0x%x keycode=%d state=0x%x -> %v", path, iface, keyval, keycode, state, handled)
+	out := session.session_key(eng.session, translate_key(keyval, state))
+	if out.handled {
+		emit_output(conn, eng, out, svc.cfg.orientation == .Vertical)
+	}
+	reply := out.handled && !out.pass_key
+	fmt.eprintfln(
+		"ibus: %s %s.ProcessKeyEvent keyval=0x%x keycode=%d state=0x%x -> %v",
+		path,
+		iface,
+		keyval,
+		keycode,
+		state,
+		reply,
+	)
 	w := dbus.writer_make(context.allocator)
 	defer delete(w.buf)
-	dbus.w_bool(&w, handled)
+	dbus.w_bool(&w, reply)
 	if err := dbus.reply_to(conn, msg, "b", dbus.writer_bytes(&w)); err != nil {
 		fmt.eprintfln("ibus: ProcessKeyEvent reply failed: %v", err)
 	}
@@ -158,53 +189,49 @@ process_key_event :: proc(svc: ^Service, idx: int, conn: ^dbus.Connection, msg: 
 }
 
 @(private)
-apply_key_event :: proc(eng: ^Engine, conn: ^dbus.Connection, keyval, state: u32) -> bool {
-	if (state & IBUS_RELEASE_MASK) != 0 {
-		return false
+handle_focus_out :: proc(svc: ^Service, eng: ^Engine, conn: ^dbus.Connection, msg: ^dbus.Message) -> bool {
+	path := dbus.msg_str(msg.path)
+	iface := dbus.msg_str(msg.interface)
+	fmt.eprintfln("ibus: %s %s.FocusOut", path, iface)
+	out := session.session_focus_out(eng.session)
+	if out.handled {
+		emit_output(conn, eng, out, svc.cfg.orientation == .Vertical)
 	}
-	if is_ascii_letter(keyval) {
-		eng.popup_active = true
-		eng.cursor = 0
-		emit_preedit(conn, eng.path, fake_cands[0], true)
-		emit_lookup_table(conn, eng.path, fake_cands[:], eng.cursor)
-		return true
+	if err := dbus.reply_to(conn, msg, "", nil); err != nil {
+		fmt.eprintfln("ibus: FocusOut reply failed: %v", err)
 	}
-	if !eng.popup_active {
-		return false
-	}
-	n := len(fake_cands)
-	switch keyval {
-	case KEY_LEFT, KEY_UP:
-		eng.cursor = (eng.cursor + n - 1) % n
-		emit_preedit(conn, eng.path, fake_cands[eng.cursor], true)
-		emit_lookup_table(conn, eng.path, fake_cands[:], eng.cursor)
-		return true
-	case KEY_RIGHT, KEY_DOWN:
-		eng.cursor = (eng.cursor + 1) % n
-		emit_preedit(conn, eng.path, fake_cands[eng.cursor], true)
-		emit_lookup_table(conn, eng.path, fake_cands[:], eng.cursor)
-		return true
-	case KEY_SPACE:
-		emit_commit(conn, eng.path, fake_cands[eng.cursor])
-		emit_hide_lookup_table(conn, eng.path)
-		emit_clear_preedit(conn, eng.path)
-		eng.popup_active = false
-		eng.cursor = 0
-		return false
-	case KEY_ESCAPE:
-		emit_hide_lookup_table(conn, eng.path)
-		emit_clear_preedit(conn, eng.path)
-		eng.popup_active = false
-		eng.cursor = 0
-		return true
-	case:
-		return false
-	}
+	return true
 }
 
 @(private)
-is_ascii_letter :: proc(keyval: u32) -> bool {
-	return (keyval >= 'a' && keyval <= 'z') || (keyval >= 'A' && keyval <= 'Z')
+handle_reset :: proc(eng: ^Engine, conn: ^dbus.Connection, msg: ^dbus.Message) -> bool {
+	path := dbus.msg_str(msg.path)
+	iface := dbus.msg_str(msg.interface)
+	fmt.eprintfln("ibus: %s %s.Reset", path, iface)
+	session.session_reset(eng.session)
+	emit_clear_preedit(conn, eng.path)
+	emit_hide_lookup_table(conn, eng.path)
+	if err := dbus.reply_to(conn, msg, "", nil); err != nil {
+		fmt.eprintfln("ibus: Reset reply failed: %v", err)
+	}
+	return true
+}
+
+@(private)
+emit_output :: proc(conn: ^dbus.Connection, eng: ^Engine, out: session.Output, vertical: bool) {
+	if len(out.commit) > 0 {
+		emit_commit(conn, eng.path, out.commit)
+	}
+	if len(out.preedit) > 0 {
+		emit_preedit(conn, eng.path, out.preedit, true)
+	} else {
+		emit_clear_preedit(conn, eng.path)
+	}
+	if out.cands != nil {
+		emit_lookup_table(conn, eng.path, out.cands, out.selected, vertical)
+	} else {
+		emit_hide_lookup_table(conn, eng.path)
+	}
 }
 
 @(private)
@@ -235,15 +262,15 @@ emit_preedit :: proc(conn: ^dbus.Connection, path, text: string, visible: bool) 
 
 @(private)
 emit_clear_preedit :: proc(conn: ^dbus.Connection, path: string) {
-	emit_engine_signal(conn, path, "HidePreeditText", "", nil)
 	emit_preedit(conn, path, "", false)
+	emit_engine_signal(conn, path, "HidePreeditText", "", nil)
 }
 
 @(private)
-emit_lookup_table :: proc(conn: ^dbus.Connection, path: string, cands: []string, cursor: int) {
+emit_lookup_table :: proc(conn: ^dbus.Connection, path: string, cands: []string, cursor: int, vertical: bool) {
 	w := dbus.writer_make(context.allocator)
 	defer delete(w.buf)
-	put_lookup_table(&w, cands, cursor, len(cands), false)
+	put_lookup_table(&w, cands, cursor, len(cands), vertical)
 	dbus.w_bool(&w, true)
 	emit_engine_signal(conn, path, "UpdateLookupTable", "vb", dbus.writer_bytes(&w))
 }
