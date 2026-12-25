@@ -3,6 +3,7 @@ package main
 import "core:fmt"
 import "core:os"
 import "lekha:backend/ibus"
+import "lekha:backend/kwin"
 import "lekha:desktop"
 
 LEKHA_VERSION :: "0.1.0"
@@ -27,8 +28,7 @@ main :: proc() {
 	case "doctor":
 		os.exit(desktop.run_doctor(os.args[2:]))
 	case "kwin":
-		fmt.eprintf("lekha %s: not implemented yet\n", cmd)
-		os.exit(2)
+		os.exit(kwin.run())
 	case:
 		print_usage()
 		os.exit(1)
