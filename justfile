@@ -26,3 +26,11 @@ build: dict
 # Build the release lekha binary into the repo root
 release: dict
     odin build cmd/lekha -collection:onaz=vendor/onaz/lib -collection:lekha=src -o:speed -lto:thin -min-link-libs -out:lekha
+
+# Build and run the latency, allocation, startup, and RSS benchmark
+bench: dict
+    odin run tools/bench -collection:onaz=vendor/onaz/lib -collection:lekha=src -o:speed
+
+# Build release packages (.deb, .rpm, .pkg.tar.zst, install.sh) into build/pkg/
+pack: release
+    odin run tools/pack -collection:onaz=vendor/onaz/lib -collection:lekha=src
