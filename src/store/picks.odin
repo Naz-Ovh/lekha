@@ -1,5 +1,6 @@
 package store
 
+import "core:mem"
 import "core:strings"
 
 PICKS_MAX :: 10_000
@@ -176,11 +177,12 @@ picks_clear :: proc(p: ^Picks) {
 }
 
 picks_create :: proc(allocator := context.allocator) -> ^Picks {
-	p := new(Picks, allocator)
-	if p == nil {
+	raw, err := mem.alloc_bytes_non_zeroed(size_of(Picks), align_of(Picks), allocator)
+	if err != .None || len(raw) < size_of(Picks) {
 		return nil
 	}
-	p^ = Picks{}
+	p := (^Picks)(raw_data(raw))
+	picks_clear(p)
 	return p
 }
 
