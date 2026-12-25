@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+	<name>org.freedesktop.IBus.Lekha</name>
+	<description>Lekha Bangla Input Method</description>
+	<exec>@EXEC@ ibus</exec>
+	<version>0.1.0</version>
+	<author>Lekha contributors</author>
+	<license>zlib</license>
+	<homepage>https://github.com/lekha-im/lekha</homepage>
+	<textdomain>lekha</textdomain>
+	<engines>
+		<engine>
+			<name>lekha-avro</name>
+			<language>bn</language>
+			<license>zlib</license>
+			<author>Lekha contributors</author>
+			<icon>ibus-keyboard</icon>
+			<layout>us</layout>
+			<longname>Bangla (Lekha Avro)</longname>
+			<description>Bangla Avro Phonetic input method</description>
+			<rank>50</rank>
+			<symbol>ক</symbol>
+		</engine>
+		<engine>
+			<name>lekha-probhat</name>
+			<language>bn</language>
+			<license>zlib</license>
+			<author>Lekha contributors</author>
+			<icon>ibus-keyboard</icon>
+			<layout>us</layout>
+			<longname>Bangla (Lekha Probhat)</longname>
+			<description>Bangla Probhat fixed keyboard layout</description>
+			<rank>40</rank>
+			<symbol>প্র</symbol>
+		</engine>
+	</engines>
+</component>
