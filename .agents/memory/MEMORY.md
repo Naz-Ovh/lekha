@@ -13,3 +13,4 @@
   - Not done yet: the icon is not wired into the IBus component, packages or README.
 - Gate (decided 2026-12-26): `just check` and `just test` do not run on every push. The user runs them by hand. The release workflow runs them, plus `just bench`, on every `v*` tag. Do not add the gate back to `lefthook.yml`.
 - Commits (hard rule, 2026-12-26): never add a `Co-Authored-By` line or any other AI credit to commits, pull requests, tags or release notes.
+- Release build (2026-12-26): the workflow pins Odin `dev-2026-12` with a checksum, the same build as the local one (`709b1cf`). `dev-2026-12a` changed `core:compress/deflate`, which breaks `vendor/onaz/lib/pack/core/compress.odin`; fix that file before moving the pin.
