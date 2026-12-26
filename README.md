@@ -24,6 +24,14 @@ Then run `lekha setup`.
 
 ### Using `install.sh`
 
+From a GitHub release, download `install.sh` and `lekha-linux-amd64` into the same folder, then run:
+
+```sh
+sh install.sh
+```
+
+From a local build, after `just pack`:
+
 ```sh
 ./build/pkg/install.sh          # per-user install to ~/.local/bin/lekha
 ./build/pkg/install.sh --system # system install to /usr/bin/lekha (uses sudo)
